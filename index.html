@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Haikus</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0e17;
+      --card: #1a1a2e;
+      --accent: #e94560;
+      --text: #fffffe;
+      --muted: #a7a9be;
+      --line1: #ff6b6b;
+      --line2: #ffd93d;
+      --line3: #6bcb77;
+    }
+
+    body {
+      font-family: 'Georgia', serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      transition: background 0.8s, color 0.8s;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      letter-spacing: 0.15em;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, var(--line1), var(--line2), var(--line3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 40px;
+      letter-spacing: 0.08em;
+    }
+
+    /* Mood selector */
+    .moods {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 36px;
+    }
+
+    .mood-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+      transition: transform 0.15s, border-color 0.3s;
+      background: var(--card);
+      color: var(--text);
+    }
+
+    .mood-btn:hover { transform: scale(1.07); }
+    .mood-btn.active { border-color: var(--accent); }
+
+    /* Input */
+    .input-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .word-input {
+      background: var(--card);
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 12px 18px;
+      color: var(--text);
+      font-size: 1rem;
+      width: 160px;
+      text-align: center;
+      transition: border-color 0.3s;
+      outline: none;
+    }
+
+    .word-input:focus { border-color: var(--accent); }
+    .word-input::placeholder { color: var(--muted); }
+
+    .generate-btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 32px;
+      font-size: 1rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+
+    .generate-btn:hover { transform: scale(1.04); }
+    .generate-btn:active { transform: scale(0.97); }
+
+    /* Haiku display */
+    .haiku-card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 40px 48px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 28px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+    }
+
+    .haiku-line {
+      font-size: 1.35rem;
+      line-height: 2;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.5s, transform 0.5s;
+    }
+
+    .haiku-line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .haiku-line:nth-child(1) { color: var(--line1); transition-delay: 0s; }
+    .haiku-line:nth-child(2) { color: var(--line2); transition-delay: 0.3s; }
+    .haiku-line:nth-child(3) { color: var(--line3); transition-delay: 0.6s; }
+
+    .syllables {
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .syl-badge {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    .placeholder-text {
+      color: var(--muted);
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    /* Actions */
+    .actions {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 40px;
+    }
+
+    .action-btn {
+      background: var(--card);
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 10px 22px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+
+    .action-btn:hover { border-color: var(--accent); transform: scale(1.04); }
+    .action-btn:disabled { opacity: 0.3; cursor: default; transform: none; }
+
+    /* Favorites */
+    .fav-section {
+      max-width: 480px;
+      width: 100%;
+    }
+
+    .fav-title {
+      font-size: 0.85rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .fav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .fav-item {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 18px 22px;
+      font-size: 0.9rem;
+      line-height: 1.9;
+      position: relative;
+      border-left: 3px solid var(--accent);
+      animation: fadeIn 0.4s ease;
+    }
+
+    .fav-item .del-btn {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      transition: color 0.2s;
+    }
+
+    .fav-item .del-btn:hover { color: var(--accent); }
+
+    .fav-line1 { color: var(--line1); }
+    .fav-line2 { color: var(--line2); }
+    .fav-line3 { color: var(--line3); }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .empty-msg { color: var(--muted); font-size: 0.85rem; text-align: center; font-style: italic; }
+
+    /* Particles */
+    .particles {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0.12;
+      animation: drift linear infinite;
+    }
+
+    @keyframes drift {
+      0%   { transform: translateY(100vh) scale(0.5); opacity: 0; }
+      10%  { opacity: 0.15; }
+      90%  { opacity: 0.1; }
+      100% { transform: translateY(-20vh) scale(1.2); opacity: 0; }
+    }
+
+    body > *:not(.particles) { position: relative; z-index: 1; }
+  </style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<h1>俳句 · Haiku</h1>
+<p class="subtitle">Escribe 3 palabras · Recibe un poema</p>
+
+<div class="moods">
+  <button class="mood-btn active" data-mood="nocturno" onclick="setMood(this)">🌙 Nocturno</button>
+  <button class="mood-btn" data-mood="naturaleza" onclick="setMood(this)">🌿 Naturaleza</button>
+  <button class="mood-btn" data-mood="melancolia" onclick="setMood(this)">🌧 Melancolía</button>
+  <button class="mood-btn" data-mood="alegria" onclick="setMood(this)">☀️ Alegría</button>
+  <button class="mood-btn" data-mood="misterio" onclick="setMood(this)">🌀 Misterio</button>
+</div>
+
+<div class="input-row">
+  <input class="word-input" id="w1" type="text" placeholder="primera palabra" maxlength="20" />
+  <input class="word-input" id="w2" type="text" placeholder="segunda palabra" maxlength="20" />
+  <input class="word-input" id="w3" type="text" placeholder="tercera palabra" maxlength="20" />
+</div>
+
+<button class="generate-btn" onclick="generate()">✦ Generar Haiku</button>
+
+<br/>
+
+<div class="haiku-card" id="haikuCard">
+  <p class="placeholder-text" id="placeholder">Tu haiku aparecerá aquí...</p>
+  <div class="syllables" id="sylBadges" style="display:none">
+    <span class="syl-badge">5 sílabas</span>
+    <span class="syl-badge">7 sílabas</span>
+    <span class="syl-badge">5 sílabas</span>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="action-btn" id="saveBtn" onclick="saveFav()" disabled>♡ Guardar</button>
+  <button class="action-btn" id="copyBtn" onclick="copyHaiku()" disabled>⎘ Copiar</button>
+</div>
+
+<div class="fav-section">
+  <p class="fav-title" id="favTitle" style="display:none">— Haikus guardados —</p>
+  <div class="fav-list" id="favList"></div>
+</div>
+
+<script>
+// ── Mood themes ──────────────────────────────────────────────
+const themes = {
+  nocturno: {
+    bg: '#0f0e17', card: '#1a1a2e', accent: '#e94560',
+    line1: '#ff6b6b', line2: '#ffd93d', line3: '#6bcb77'
+  },
+  naturaleza: {
+    bg: '#0d1f0e', card: '#162418', accent: '#4caf50',
+    line1: '#a8edaa', line2: '#ffd93d', line3: '#80cbc4'
+  },
+  melancolia: {
+    bg: '#0d0d1a', card: '#151530', accent: '#7986cb',
+    line1: '#90caf9', line2: '#b39ddb', line3: '#80deea'
+  },
+  alegria: {
+    bg: '#1a1200', card: '#2a1e00', accent: '#ffb300',
+    line1: '#ffcc02', line2: '#ff6f00', line3: '#ffd54f'
+  },
+  misterio: {
+    bg: '#0e0014', card: '#1a0025', accent: '#ab47bc',
+    line1: '#ce93d8', line2: '#f48fb1', line3: '#80cbc4'
+  }
+};
+
+// ── Haiku templates ──────────────────────────────────────────
+const templates = {
+  nocturno: [
+    (w) => [`En la oscuridad,`, `${w[0]} y ${w[1]} se unen,`, `${w[2]} brilla sola.`],
+    (w) => [`${cap(w[0])} en la noche,`, `susurra ${w[1]} al viento,`, `${w[2]} desaparece.`],
+    (w) => [`La luna esconde`, `${w[0]}, ${w[1]} y también`, `el sueño de ${w[2]}.`],
+  ],
+  naturaleza: [
+    (w) => [`${cap(w[0])} cae lento,`, `el río lleva ${w[1]},`, `${w[2]} florece.`],
+    (w) => [`Entre las hojas,`, `${w[0]} y ${w[1]} danzan,`, `${w[2]} los observa.`],
+    (w) => [`El viento trae`, `el aroma de ${w[0]},`, `${w[1]} y ${w[2]}.`],
+  ],
+  melancolia: [
+    (w) => [`${cap(w[0])} se fue ya,`, `sólo queda ${w[1]},`, `y el eco de ${w[2]}.`],
+    (w) => [`Llueve en ${w[0]},`, `${w[1]} no regresa más,`, `${w[2]} lo recuerda.`],
+    (w) => [`Silencio gris,`, `${w[0]} entre ${w[1]},`, `${w[2]} es un adiós.`],
+  ],
+  alegria: [
+    (w) => [`${cap(w[0])} ríe fuerte,`, `${w[1]} brilla en el cielo,`, `${w[2]} celebra.`],
+    (w) => [`La luz toca`, `${w[0]}, ${w[1]}, ${w[2]},`, `todo renace hoy.`],
+    (w) => [`Con ${w[0]} y ${w[1]},`, `el mundo se hace grande,`, `${w[2]} nos une.`],
+  ],
+  misterio: [
+    (w) => [`Detrás del ${w[0]},`, `${w[1]} guarda un secreto,`, `${w[2]} lo sabe.`],
+    (w) => [`Nadie pregunta`, `qué hay entre ${w[0]},`, `${w[1]} y ${w[2]}.`],
+    (w) => [`${cap(w[0])} desaparece,`, `${w[1]} toma su lugar,`, `${w[2]} observa quieto.`],
+  ],
+};
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// ── State ────────────────────────────────────────────────────
+let currentMood = 'nocturno';
+let currentHaiku = null;
+let favorites = JSON.parse(localStorage.getItem('haiku_favs') || '[]');
+
+// ── Init particles ───────────────────────────────────────────
+function initParticles() {
+  const container = document.getElementById('particles');
+  container.innerHTML = '';
+  const t = themes[currentMood];
+  const colors = [t.line1, t.line2, t.line3, t.accent];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 4 + Math.random() * 12;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      background:${colors[i % colors.length]};
+      animation-duration:${8 + Math.random()*14}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    container.appendChild(p);
+  }
+}
+
+// ── Mood ─────────────────────────────────────────────────────
+function setMood(btn) {
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentMood = btn.dataset.mood;
+  applyTheme(themes[currentMood]);
+  initParticles();
+}
+
+function applyTheme(t) {
+  const r = document.documentElement.style;
+  r.setProperty('--bg', t.bg);
+  r.setProperty('--card', t.card);
+  r.setProperty('--accent', t.accent);
+  r.setProperty('--line1', t.line1);
+  r.setProperty('--line2', t.line2);
+  r.setProperty('--line3', t.line3);
+}
+
+// ── Generate ─────────────────────────────────────────────────
+function generate() {
+  const words = [
+    document.getElementById('w1').value.trim().toLowerCase(),
+    document.getElementById('w2').value.trim().toLowerCase(),
+    document.getElementById('w3').value.trim().toLowerCase(),
+  ];
+
+  const filled = words.filter(Boolean);
+  if (filled.length < 3) {
+    // Fill missing with defaults per mood
+    const defaults = {
+      nocturno: ['luna', 'sombra', 'silencio'],
+      naturaleza: ['río', 'viento', 'flor'],
+      melancolia: ['lluvia', 'tiempo', 'olvido'],
+      alegria: ['sol', 'risa', 'color'],
+      misterio: ['niebla', 'espejo', 'secreto'],
+    }[currentMood];
+    for (let i = 0; i < 3; i++) {
+      if (!words[i]) words[i] = defaults[i];
+    }
+  }
+
+  const pool = templates[currentMood];
+  const fn = pool[Math.floor(Math.random() * pool.length)];
+  currentHaiku = fn(words);
+  renderHaiku(currentHaiku);
+  document.getElementById('saveBtn').disabled = false;
+  document.getElementById('copyBtn').disabled = false;
+}
+
+function renderHaiku(lines) {
+  const card = document.getElementById('haikuCard');
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('sylBadges').style.display = 'flex';
+
+  // Remove old lines
+  card.querySelectorAll('.haiku-line').forEach(el => el.remove());
+
+  lines.forEach((text, i) => {
+    const el = document.createElement('p');
+    el.className = 'haiku-line';
+    el.textContent = text;
+    card.insertBefore(el, document.getElementById('sylBadges'));
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('visible')));
+  });
+}
+
+// ── Save / Copy ───────────────────────────────────────────────
+function saveFav() {
+  if (!currentHaiku) return;
+  favorites.unshift({ lines: currentHaiku, mood: currentMood });
+  localStorage.setItem('haiku_favs', JSON.stringify(favorites));
+  renderFavs();
+}
+
+function copyHaiku() {
+  if (!currentHaiku) return;
+  navigator.clipboard.writeText(currentHaiku.join('\n')).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copiado';
+    setTimeout(() => btn.textContent = '⎘ Copiar', 1500);
+  });
+}
+
+function deleteFav(i) {
+  favorites.splice(i, 1);
+  localStorage.setItem('haiku_favs', JSON.stringify(favorites));
+  renderFavs();
+}
+
+function renderFavs() {
+  const list = document.getElementById('favList');
+  const title = document.getElementById('favTitle');
+  list.innerHTML = '';
+
+  if (favorites.length === 0) {
+    title.style.display = 'none';
+    return;
+  }
+
+  title.style.display = 'block';
+  favorites.forEach((fav, i) => {
+    const item = document.createElement('div');
+    item.className = 'fav-item';
+    item.innerHTML = `
+      <p class="fav-line1">${fav.lines[0]}</p>
+      <p class="fav-line2">${fav.lines[1]}</p>
+      <p class="fav-line3">${fav.lines[2]}</p>
+      <button class="del-btn" onclick="deleteFav(${i})">✕</button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+// ── Enter key ─────────────────────────────────────────────────
+document.querySelectorAll('.word-input').forEach(input => {
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') generate(); });
+});
+
+// ── Boot ──────────────────────────────────────────────────────
+applyTheme(themes[currentMood]);
+initParticles();
+renderFavs();
+</script>
+</body>
+</html>
